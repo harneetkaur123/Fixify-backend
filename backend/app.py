@@ -3,25 +3,27 @@ Main Flask application.
 This is the entry point for the Fixify backend.
 """
 
-from flask import Flask, jsonify
+import os
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from config import config
+from flask_migrate import Migrate  # <-- 1. Flask-Migrate Import Kiya
+try:
+    from .config import config
+except ImportError:
+    from config import config
 from database.db import init_db, db
 from services.email_service import mail
 from routes.auth_routes import auth_bp
+
+# Flask-Migrate instance create kiya globally
+migrate = Migrate()
 
 
 def create_app(environment='development'):
     """
     Application factory function.
     Creates and configures the Flask application.
-    
-    Args:
-        environment (str): Environment name (development, production, testing)
-        
-    Returns:
-        Flask: Configured Flask application
     """
     
     # Initialize Flask app
@@ -35,6 +37,9 @@ def create_app(environment='development'):
     mail.init_app(app)
     jwt = JWTManager(app)
     
+    # <-- 2. Migrate ko Flask App aur DB ke sath bind kiya
+    migrate.init_app(app, db)
+    
     # Enable CORS for React frontend
     CORS(app, resources={
         r"/api/*": {
@@ -46,11 +51,11 @@ def create_app(environment='development'):
     
     # Register blueprints (routes)
     app.register_blueprint(auth_bp)
+    os.makedirs(app.config['PROFILE_UPLOAD_FOLDER'], exist_ok=True)
     
     # Health check endpoint
     @app.route('/api/health', methods=['GET'])
     def health_check():
-        """Health check endpoint"""
         return jsonify({
             'success': True,
             'message': 'Backend is running',
@@ -60,17 +65,20 @@ def create_app(environment='development'):
     # Root endpoint
     @app.route('/', methods=['GET'])
     def index():
-        """Root endpoint"""
         return jsonify({
             'app': 'Fixify Backend',
             'version': '1.0.0',
             'message': 'Welcome to Fixify - Worker Hiring Web App'
         }), 200
+
+    @app.route('/uploads/profile/<path:filename>', methods=['GET'])
+    def uploaded_profile_photo(filename):
+        """Serve uploaded profile photos."""
+        return send_from_directory(app.config['PROFILE_UPLOAD_FOLDER'], filename)
     
     # 404 error handler
     @app.errorhandler(404)
     def not_found(error):
-        """Handle 404 errors"""
         return jsonify({
             'success': False,
             'message': 'Endpoint not found'
@@ -79,7 +87,6 @@ def create_app(environment='development'):
     # 500 error handler
     @app.errorhandler(500)
     def internal_error(error):
-        """Handle 500 errors"""
         return jsonify({
             'success': False,
             'message': 'Internal server error'
@@ -88,13 +95,11 @@ def create_app(environment='development'):
     # JWT error handlers
     @jwt.user_lookup_loader
     def user_lookup_callback(jwt_header, jwt_data):
-        """Load user from JWT"""
         identity = jwt_data["sub"]
         return identity
     
     @jwt.expired_token_loader
     def expired_token_callback(jwt_header, jwt_data):
-        """Handle expired token"""
         return jsonify({
             'success': False,
             'message': 'Token has expired'
@@ -102,7 +107,6 @@ def create_app(environment='development'):
     
     @jwt.invalid_token_loader
     def invalid_token_callback(error):
-        """Handle invalid token"""
         return jsonify({
             'success': False,
             'message': 'Invalid token'
@@ -110,13 +114,12 @@ def create_app(environment='development'):
     
     @jwt.unauthorized_loader
     def missing_token_callback(error):
-        """Handle missing token"""
         return jsonify({
             'success': False,
             'message': 'Authorization required'
         }), 401
     
-    # Create database tables
+    # Create database tables automatically if not using migrations
     with app.app_context():
         db.create_all()
     
@@ -124,11 +127,5 @@ def create_app(environment='development'):
 
 
 if __name__ == '__main__':
-    # Create app with development configuration
     app = create_app(environment='development')
-    
-    # Run Flask development server
-    # Host: 0.0.0.0 (accessible from anywhere)
-    # Port: 5000
-    # Debug: Enabled for development
     app.run(host='0.0.0.0', port=5000, debug=True)

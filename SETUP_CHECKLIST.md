@@ -424,6 +424,289 @@ export default function SignupPage() {
 
 ---
 
+## PART 9B: SERVICE WORKER PROFILE SIGNUP FIELDS
+
+The signup endpoint now accepts professional profile details for workers/users. Old JSON signup payloads still work. To upload a profile photo, send `multipart/form-data`.
+
+### React State Example
+
+```javascript
+const [formData, setFormData] = useState({
+  fullName: "",
+  email: "",
+  phone: "",
+  password: "",
+  confirmPassword: "",
+  role: "worker",
+
+  daily_wages: "",
+  hourly_wages: "",
+
+  street: "",
+  city: "",
+  state: "",
+  pincode: "",
+
+  profession: "",
+  skills: [],
+  experience: "",
+  available_status: true,
+  short_bio: "",
+
+  profile_photo: null
+});
+```
+
+### Controlled Inputs Example
+
+Use normal controlled fields for text, numbers, textarea, checkbox, file upload, and skills.
+
+```jsx
+<input
+  name="profession"
+  value={formData.profession}
+  onChange={handleChange}
+  placeholder="Electrician"
+/>
+
+<input
+  type="number"
+  name="hourly_wages"
+  value={formData.hourly_wages}
+  min="0"
+  onChange={handleChange}
+/>
+
+<textarea
+  name="short_bio"
+  value={formData.short_bio}
+  maxLength={1000}
+  onChange={handleChange}
+/>
+
+<label>
+  <input
+    type="checkbox"
+    name="available_status"
+    checked={formData.available_status}
+    onChange={(e) =>
+      setFormData((prev) => ({ ...prev, available_status: e.target.checked }))
+    }
+  />
+  Available
+</label>
+
+<input
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+  onChange={(e) =>
+    setFormData((prev) => ({ ...prev, profile_photo: e.target.files[0] }))
+  }
+/>
+```
+
+For a simple skills tags input, store tags as an array:
+
+```javascript
+const addSkill = (skill) => {
+  const cleaned = skill.trim();
+  if (!cleaned) return;
+  setFormData((prev) => ({
+    ...prev,
+    skills: [...prev.skills, cleaned]
+  }));
+};
+```
+
+### Send Multipart FormData
+
+Use `FormData` when `profile_photo` is included because JSON cannot carry a real uploaded file.
+
+```javascript
+const formDataObj = new FormData();
+
+Object.keys(formData).forEach((key) => {
+  if (key === "skills") {
+    formDataObj.append(key, JSON.stringify(formData[key]));
+  } else if (formData[key] !== null && formData[key] !== "") {
+    formDataObj.append(key, formData[key]);
+  }
+});
+
+const response = await fetch("http://localhost:5000/api/auth/signup", {
+  method: "POST",
+  body: formDataObj
+});
+
+const result = await response.json();
+```
+
+Axios example:
+
+```javascript
+const response = await axios.post(
+  "http://localhost:5000/api/auth/signup",
+  formDataObj
+);
+```
+
+Do not manually set the `Content-Type` header for `FormData`; the browser adds the correct multipart boundary.
+
+### Image Preview Example
+
+```javascript
+const [previewUrl, setPreviewUrl] = useState("");
+
+const handlePhotoChange = (e) => {
+  const file = e.target.files[0];
+  setFormData((prev) => ({ ...prev, profile_photo: file }));
+  setPreviewUrl(file ? URL.createObjectURL(file) : "");
+};
+```
+
+Render it:
+
+```jsx
+{previewUrl && <img src={previewUrl} alt="Profile preview" />}
+```
+
+### Backend Response Handling
+
+Login/user response includes the new flat profile fields:
+
+```javascript
+const user = response.data.user;
+
+console.log(user.profile_photo);
+console.log(user.skills);
+console.log(user.profession);
+console.log(user.available_status);
+```
+
+Use the photo path with your backend base URL:
+
+```jsx
+{user.profile_photo && (
+  <img src={`http://localhost:5000${user.profile_photo}`} alt={user.name} />
+)}
+```
+
+### Recommended UI Fields
+
+- Profession: dropdown or text input (`Electrician`, `Plumber`, `Cleaner`, etc.)
+- Skills: tags input saved as `skills: ["Wiring", "Repair"]`
+- Wages: number inputs for `daily_wages` and `hourly_wages`
+- Availability: checkbox or toggle for `available_status`
+- Address: inputs for `street`, `city`, `state`, `pincode`
+- Bio: textarea for `short_bio`, max 1000 characters
+- Profile photo: file upload with jpg, jpeg, png, or webp
+
+### Example Multipart Signup Fields
+
+```text
+fullName=Rahul Sharma
+email=rahul@gmail.com
+phone=9876543210
+password=Password123
+confirmPassword=Password123
+role=worker
+daily_wages=1200
+hourly_wages=150
+street=Near Bus Stand
+city=Jaipur
+state=Rajasthan
+pincode=302001
+profession=Electrician
+skills=["Wiring","Repair","Switch Fitting"]
+experience=4
+available_status=true
+short_bio=Professional electrician with 4 years experience
+profile_photo=<selected file>
+```
+
+### Example Login User Response
+
+```json
+{
+  "id": 1,
+  "name": "Rahul Sharma",
+  "fullName": "Rahul Sharma",
+  "email": "rahul@gmail.com",
+  "phone": "9876543210",
+  "role": "worker",
+  "daily_wages": 1200,
+  "hourly_wages": 150,
+  "street": "Near Bus Stand",
+  "city": "Jaipur",
+  "state": "Rajasthan",
+  "pincode": "302001",
+  "profile_photo": "/uploads/profile/abc123.jpg",
+  "profession": "Electrician",
+  "skills": ["Wiring", "Repair"],
+  "experience": 4,
+  "available_status": true,
+  "short_bio": "Professional electrician"
+}
+```
+
+### Validation Rules
+
+- `daily_wages` and `hourly_wages` must be zero or more
+- `experience` must be zero or more
+- `pincode` must be 4 to 20 characters
+- `short_bio` must be 1000 characters or less
+- `skills` must be a list or JSON string array
+- `profile_photo` must be jpg, jpeg, png, or webp and 2MB or less
+
+### Migration Commands
+
+For a fresh local database, `python init_db.py` creates the latest columns. For an existing MySQL database, run a migration.
+
+If Flask-Migrate is initialized:
+
+```bash
+cd backend
+flask db init
+flask db migrate -m "add user professional profile fields"
+flask db upgrade
+```
+
+Manual MySQL fallback:
+
+```sql
+ALTER TABLE users
+  ADD COLUMN profile_photo VARCHAR(500) NULL,
+  ADD COLUMN short_bio TEXT NULL,
+  ADD COLUMN available_status BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN street VARCHAR(255) NULL,
+  MODIFY COLUMN pincode VARCHAR(20) NULL,
+  ADD COLUMN daily_wages FLOAT NULL,
+  ADD COLUMN hourly_wages FLOAT NULL;
+```
+
+Existing columns such as `profession`, `skills`, `experience`, `city`, and `state` are reused.
+
+### Testing Steps
+
+1. Start the backend with `python app.py`.
+2. Send old JSON signup and confirm it still returns `201`.
+3. Send multipart signup with `profile_photo` and worker fields.
+4. Check the database row has wages, address, profession, skills, and photo URL.
+5. Open `http://localhost:5000/uploads/profile/<filename>` and confirm the image loads.
+6. Verify OTP, then login and confirm the response includes `profile_photo`, `skills`, `profession`, and `available_status`.
+
+### Files Modified
+
+- `backend/models/user.py`: added requested profile columns and response fields.
+- `backend/controllers/auth_controller.py`: supports JSON and multipart signup plus image upload.
+- `backend/services/auth_service.py`: stores optional profile fields during signup.
+- `backend/utils/validators.py`: validates wages, pincode, bio, experience, skills, and photo files.
+- `backend/config.py`: adds upload configuration.
+- `backend/app.py`: creates upload folder and serves uploaded profile photos.
+- `SETUP_CHECKLIST.md`: documents React usage, examples, migration, and testing.
+
+---
+
 ## PART 10: TROUBLESHOOTING
 
 ### ❌ Module not found error

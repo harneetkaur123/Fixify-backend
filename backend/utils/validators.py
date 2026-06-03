@@ -4,6 +4,7 @@ Validates user input data before processing.
 """
 
 import re
+import json
 from email_validator import validate_email, EmailNotValidError
 
 
@@ -115,6 +116,82 @@ class Validators:
             return False, "OTP must be 6 digits"
         return True, "Valid OTP"
 
+    @staticmethod
+    def parse_optional_float(value, field_name):
+        """Parse an optional non-negative number."""
+        if value in (None, ''):
+            return True, None, None
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError):
+            return False, None, f"Invalid {field_name}"
+        if parsed < 0:
+            return False, None, f"Invalid {field_name}"
+        return True, parsed, None
+
+    @staticmethod
+    def parse_optional_int(value, field_name):
+        """Parse an optional non-negative integer."""
+        if value in (None, ''):
+            return True, None, None
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            return False, None, f"Invalid {field_name}"
+        if parsed < 0:
+            return False, None, f"Invalid {field_name}"
+        return True, parsed, None
+
+    @staticmethod
+    def parse_optional_bool(value, default=True):
+        """Parse booleans from JSON values or multipart form strings."""
+        if value in (None, ''):
+            return default
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            lowered = value.strip().lower()
+            if lowered in ('true', '1', 'yes', 'on'):
+                return True
+            if lowered in ('false', '0', 'no', 'off'):
+                return False
+        return None
+
+    @staticmethod
+    def parse_skills(value):
+        """Parse skills from a JSON list, JSON string, comma string, or empty value."""
+        if value in (None, ''):
+            return True, None, None
+        if isinstance(value, list):
+            return True, [str(skill).strip() for skill in value if str(skill).strip()], None
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return True, None, None
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                parsed = [skill.strip() for skill in text.split(',') if skill.strip()]
+            if isinstance(parsed, list):
+                return True, [str(skill).strip() for skill in parsed if str(skill).strip()], None
+        return False, None, "Skills must be a list"
+
+    @staticmethod
+    def validate_profile_photo(file, allowed_extensions, max_size):
+        """Validate uploaded profile image extension and size."""
+        if not file or not file.filename:
+            return True, "No profile photo provided"
+        extension = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+        if extension not in allowed_extensions:
+            return False, "Profile photo must be jpg, jpeg, png, or webp"
+        current_position = file.stream.tell()
+        file.stream.seek(0, 2)
+        size = file.stream.tell()
+        file.stream.seek(current_position)
+        if size > max_size:
+            return False, "Profile photo size must be 2MB or less"
+        return True, "Valid profile photo"
+
 
 class SignupValidator:
     """Validates signup request data"""
@@ -130,6 +207,13 @@ class SignupValidator:
         Returns:
             tuple: (is_valid, error_message or None)
         """
+        if 'fullName' not in data and 'name' in data:
+            data['fullName'] = data['name']
+        if 'confirmPassword' not in data and 'password' in data:
+            data['confirmPassword'] = data['password']
+        if 'role' not in data or not data.get('role'):
+            data['role'] = 'worker'
+
         # Check required fields
         required_fields = ['fullName', 'email', 'phone', 'password', 'confirmPassword', 'role']
         for field in required_fields:
@@ -164,6 +248,42 @@ class SignupValidator:
         is_valid, message = Validators.validate_role(data['role'])
         if not is_valid:
             return False, message
+
+        is_valid, parsed, message = Validators.parse_optional_float(data.get('daily_wages'), 'daily wages')
+        if not is_valid:
+            return False, message
+        data['daily_wages'] = parsed
+
+        is_valid, parsed, message = Validators.parse_optional_float(data.get('hourly_wages'), 'hourly wages')
+        if not is_valid:
+            return False, message
+        data['hourly_wages'] = parsed
+
+        is_valid, parsed, message = Validators.parse_optional_int(data.get('experience'), 'experience')
+        if not is_valid:
+            return False, message
+        data['experience'] = parsed
+
+        pincode = data.get('pincode')
+        if pincode not in (None, ''):
+            pincode = str(pincode).strip()
+            if len(pincode) < 4 or len(pincode) > 20:
+                return False, "Pincode must be 4 to 20 characters"
+            data['pincode'] = pincode
+
+        short_bio = data.get('short_bio')
+        if short_bio not in (None, '') and len(str(short_bio)) > 1000:
+            return False, "Short bio must be 1000 characters or less"
+
+        available_status = Validators.parse_optional_bool(data.get('available_status'), default=True)
+        if available_status is None:
+            return False, "Invalid available status"
+        data['available_status'] = available_status
+
+        is_valid, skills, message = Validators.parse_skills(data.get('skills'))
+        if not is_valid:
+            return False, message
+        data['skills'] = skills
         
         return True, None
 

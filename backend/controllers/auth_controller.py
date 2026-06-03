@@ -3,7 +3,10 @@ Authentication controller.
 Handles HTTP requests and responses for authentication operations.
 """
 
-from flask import request, jsonify
+import os
+import uuid
+from flask import request, jsonify, current_app
+from werkzeug.utils import secure_filename
 from services.auth_service import AuthService
 from utils.validators import SignupValidator, LoginValidator, Validators
 
@@ -30,15 +33,32 @@ class AuthController:
             JSON response with signup result
         """
         try:
-            # Get request data
-            data = request.get_json()
+            # Get request data. Supports legacy JSON and multipart/form-data with profile_photo.
+            if request.content_type and request.content_type.startswith('multipart/form-data'):
+                data = request.form.to_dict()
+            else:
+                data = request.get_json()
             
             if not data:
                 return jsonify({
                     'success': False,
                     'message': 'No data provided'
                 }), 400
+
+            profile_photo = request.files.get('profile_photo')
+            is_valid_photo, photo_message = Validators.validate_profile_photo(
+                profile_photo,
+                current_app.config['ALLOWED_PROFILE_PHOTO_EXTENSIONS'],
+                current_app.config['MAX_PROFILE_PHOTO_SIZE']
+            )
+            if not is_valid_photo:
+                return jsonify({
+                    'success': False,
+                    'message': photo_message
+                }), 400
             
+            has_available_status = 'available_status' in data
+
             # Validate input
             is_valid, error_message = SignupValidator.validate(data)
             if not is_valid:
@@ -46,6 +66,19 @@ class AuthController:
                     'success': False,
                     'message': error_message
                 }), 400
+
+            profile_photo_path = AuthController.save_profile_photo(profile_photo) if profile_photo else None
+            profile_data = {}
+            for field in (
+                'daily_wages', 'hourly_wages', 'street', 'city', 'state', 'pincode',
+                'profession', 'skills', 'experience', 'short_bio'
+            ):
+                if data.get(field) is not None:
+                    profile_data[field] = data.get(field)
+            if profile_photo_path:
+                profile_data['profile_photo'] = profile_photo_path
+            if has_available_status:
+                profile_data['available_status'] = data.get('available_status')
             
             # Register user
             success, message, user_data = AuthService.register_user(
@@ -53,7 +86,8 @@ class AuthController:
                 email=data['email'],
                 phone=data['phone'],
                 password=data['password'],
-                role=data['role']
+                role=data['role'],
+                profile_data=profile_data
             )
             
             if success:
@@ -73,6 +107,16 @@ class AuthController:
                 'success': False,
                 'message': f'Server error: {str(e)}'
             }), 500
+
+    @staticmethod
+    def save_profile_photo(file):
+        """Save uploaded profile photo and return the public relative URL."""
+        upload_folder = current_app.config['PROFILE_UPLOAD_FOLDER']
+        os.makedirs(upload_folder, exist_ok=True)
+        extension = file.filename.rsplit('.', 1)[-1].lower()
+        filename = secure_filename(f"{uuid.uuid4().hex}.{extension}")
+        file.save(os.path.join(upload_folder, filename))
+        return f"/uploads/profile/{filename}"
     
     @staticmethod
     def verify_otp():
