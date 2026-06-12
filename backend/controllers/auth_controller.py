@@ -225,6 +225,13 @@ class AuthController:
             )
             
             if success:
+                # Augment user payload with profile photo URL
+                profile_path = user_data.get('profile_photo') or user_data.get('avatar')
+                if profile_path:
+                    host = request.host_url.rstrip('/')
+                    profile_url = f"{host}{profile_path if profile_path.startswith('/') else '/' + profile_path}"
+                    user_data['profile_photo_url'] = profile_url
+
                 return jsonify({
                     'success': True,
                     'message': message,

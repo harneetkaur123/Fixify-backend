@@ -51,7 +51,8 @@ class Config:
     BASE_DIR = os.path.abspath(os.path.dirname(__file__))
     UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', os.path.join(BASE_DIR, 'uploads'))
     PROFILE_UPLOAD_FOLDER = os.path.join(UPLOAD_FOLDER, 'profile')
-    MAX_PROFILE_PHOTO_SIZE = int(os.getenv('MAX_PROFILE_PHOTO_SIZE', 2 * 1024 * 1024))
+    # Maximum allowed profile photo size (5 MB)
+    MAX_PROFILE_PHOTO_SIZE = int(os.getenv('MAX_PROFILE_PHOTO_SIZE', 5 * 1024 * 1024))
     ALLOWED_PROFILE_PHOTO_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
     MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', 5 * 1024 * 1024))
 

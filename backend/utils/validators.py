@@ -189,7 +189,8 @@ class Validators:
         size = file.stream.tell()
         file.stream.seek(current_position)
         if size > max_size:
-            return False, "Profile photo size must be 2MB or less"
+            max_mb = int(max_size / (1024 * 1024))
+            return False, f"Profile photo size must be {max_mb}MB or less"
         return True, "Valid profile photo"
 
 

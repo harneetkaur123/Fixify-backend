@@ -53,7 +53,6 @@ class User(db.Model):
     role = db.Column(db.String(20), nullable=False)  # 'customer' or 'worker'
     
     # --- NEW ADDED FIELDS ---
-    avatar = db.Column(db.Text, nullable=True)  # db.Text because base64 data can be long
     profession = db.Column(db.String(100), nullable=True)
     experience = db.Column(db.Integer, nullable=True)
     skills = db.Column(db.JSON, nullable=True)  # Frontend array ['Fixing', 'Leaking'] directly saves here
@@ -112,8 +111,7 @@ class User(db.Model):
             'email': self.email,
             'phone': self.phone,
             'role': self.role,
-            'avatar': self.avatar,       # Sent to Navbar for profile pic/initials fallback
-            'profile_photo': self.profile_photo or self.avatar,
+            'profile_photo': self.profile_photo,
             'profession': self.profession,
             'experience': self.experience,
             'skills': self.skills or [],
