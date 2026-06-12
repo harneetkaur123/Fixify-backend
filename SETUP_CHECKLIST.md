@@ -31,7 +31,7 @@ cd Fixify-backend/backend
 ### ☐ Create Virtual Environment
 **Windows:**
 ```bash
-python -m venv venv
+`python -m venv venv`
 venv\Scripts\activate
 ```
 
@@ -428,7 +428,49 @@ export default function SignupPage() {
 
 The signup endpoint now accepts professional profile details for workers/users. Old JSON signup payloads still work. To upload a profile photo, send `multipart/form-data`.
 
-### React State Example
+### Signup with profile image
+- Endpoint: `POST http://localhost:5000/api/auth/signup`
+- Content type: `multipart/form-data`
+- Required fields: `fullName`, `email`, `phone`, `password`, `confirmPassword`, `role`
+- Optional file field: `profile_photo`
+- Optional worker fields: `daily_wages`, `hourly_wages`, `street`, `city`, `state`, `pincode`, `profession`, `skills`, `experience`, `available_status`, `short_bio`
+
+Example HTML/JavaScript FormData usage:
+
+```javascript
+const formData = new FormData();
+formData.append('fullName', formDataState.fullName);
+formData.append('email', formDataState.email);
+formData.append('phone', formDataState.phone);
+formData.append('password', formDataState.password);
+formData.append('confirmPassword', formDataState.confirmPassword);
+formData.append('role', formDataState.role);
+if (formDataState.profile_photo) {
+  formData.append('profile_photo', formDataState.profile_photo);
+}
+// Optional profile fields
+formData.append('profession', formDataState.profession);
+formData.append('skills', JSON.stringify(formDataState.skills));
+formData.append('experience', formDataState.experience);
+formData.append('available_status', formDataState.available_status);
+
+const response = await fetch('http://localhost:5000/api/auth/signup', {
+  method: 'POST',
+  body: formData,
+});
+const result = await response.json();
+```
+
+If an image is uploaded, the backend saves it under the `uploads/profile` folder and stores the relative path in the user record. If no image is uploaded, the image field remains `null`.
+
+### Login response now includes image URLs
+After login, the `user` object includes:
+- `profile_photo` — relative image path stored in DB
+- `profile_photo_url` — full accessible URL for frontend display
+
+Use `profile_photo_url` directly in `<img src="..." />`.
+
+### React file field example
 
 ```javascript
 const [formData, setFormData] = useState({
