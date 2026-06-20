@@ -850,6 +850,1100 @@ When all checkboxes are done:
 
 ---
 
+## PART 11: NEW ENDPOINTS - WORKER DISCOVERY & BOOKING
+
+### ✅ WORKER DISCOVERY ENDPOINTS
+
+These endpoints allow customers to find and view workers.
+
+#### 1. Search Workers by Location
+
+**Endpoint Name:** Get Nearby Workers
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/workers`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Find workers near customer's location, optionally filtered by category
+
+**Query Parameters:**
+- `lat` (required): Customer latitude (e.g., 26.9124)
+- `lng` (required): Customer longitude (e.g., 75.7873)
+- `category` (optional): Service category (e.g., "plumber")
+- `radius_km` (optional): Search radius in km (default: 10)
+- `skip` (optional): Pagination offset (default: 0)
+- `limit` (optional): Results per page (default: 20)
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/workers?lat=26.9124&lng=75.7873&category=plumber&radius_km=10
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Request (cURL):**
+```bash
+curl -X GET "http://localhost:5000/api/workers?lat=26.9124&lng=75.7873&category=plumber&radius_km=10" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Workers found",
+  "data": {
+    "total_count": 3,
+    "returned_count": 3,
+    "skip": 0,
+    "limit": 20,
+    "workers": [
+      {
+        "worker": {
+          "id": 2,
+          "user_id": 2,
+          "category": "Plumber",
+          "bio": "Professional plumber with 10 years experience",
+          "hourly_rate": 50.0,
+          "address": "123 Main St, Jaipur",
+          "is_available": true,
+          "rating_avg": 4.8,
+          "jobs_done_count": 45,
+          "avg_response_minutes": 12,
+          "profile_photo_url": "/uploads/profile/worker_2.jpg",
+          "worker": {
+            "id": 2,
+            "name": "Raj Kumar",
+            "email": "raj@example.com",
+            "phone": "+919876543210",
+            "skills": ["Pipe Fixing", "Water Leakage"]
+          }
+        },
+        "distance_km": 2.5
+      }
+    ]
+  }
+}
+```
+
+**Frontend Usage:** Find Worker page - displays nearby worker cards
+
+**When to Call:** Page load or when filters change
+
+**Business Logic:**
+- Uses Haversine formula to calculate distances
+- Returns workers sorted by distance (closest first)
+- Filters by availability, category, and location
+
+---
+
+#### 2. Get Specific Worker Profile
+
+**Endpoint Name:** Get Worker Profile Details
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/workers/<worker_id>`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Get complete profile of a specific worker
+
+**Path Parameters:**
+- `worker_id`: User ID of the worker (integer)
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/workers/2
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Worker profile retrieved",
+  "data": {
+    "id": 1,
+    "user_id": 2,
+    "category": "Plumber",
+    "bio": "Professional plumber with 10 years experience",
+    "hourly_rate": 50.0,
+    "address": "123 Main St, Jaipur",
+    "is_available": true,
+    "rating_avg": 4.8,
+    "jobs_done_count": 45,
+    "avg_response_minutes": 12,
+    "profile_photo_url": "/uploads/profile/worker_2.jpg",
+    "worker": {
+      "id": 2,
+      "name": "Raj Kumar",
+      "email": "raj@example.com",
+      "phone": "+919876543210",
+      "skills": ["Pipe Fixing", "Water Leakage"]
+    }
+  }
+}
+```
+
+**Frontend Usage:** Worker Detail page - full profile view
+
+**When to Call:** When customer clicks on a worker to see full profile
+
+---
+
+#### 3. Get All Categories
+
+**Endpoint Name:** Get Available Service Categories
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/workers/categories/list`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Get list of all service categories
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/workers/categories/list
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Categories retrieved",
+  "data": {
+    "categories": [
+      "Plumber",
+      "Electrician",
+      "Carpenter",
+      "Painter",
+      "Cleaner"
+    ],
+    "total_count": 5
+  }
+}
+```
+
+**Frontend Usage:** Category dropdown/filter on Find Worker page
+
+**When to Call:** Page load or when opening category dropdown
+
+---
+
+### ✅ BOOKING ENDPOINTS
+
+These endpoints handle the booking flow: quote → confirm → update status.
+
+#### 1. Generate Quote (No Booking)
+
+**Endpoint Name:** Get Booking Quote
+
+**HTTP Method:** `POST`
+
+**URL:** `http://localhost:5000/api/bookings/quote`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Calculate pricing WITHOUT creating a booking
+
+**Request Body:**
+```json
+{
+  "worker_id": 2,
+  "duration_hours": 3
+}
+```
+
+**Request (Postman):**
+```
+POST http://localhost:5000/api/bookings/quote
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "worker_id": 2,
+  "duration_hours": 3
+}
+```
+
+**Request (cURL):**
+```bash
+curl -X POST "http://localhost:5000/api/bookings/quote" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "worker_id": 2,
+    "duration_hours": 3
+  }'
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Quote generated successfully",
+  "data": {
+    "worker_id": 2,
+    "service_rate": 50.0,
+    "duration_hours": 3,
+    "service_cost": 150.0,
+    "service_fee": 15.0,
+    "total_amount": 165.0,
+    "platform_fee_percentage": 10
+  }
+}
+```
+
+**Frontend Usage:** Quote display in booking form
+
+**When to Call:** When customer selects duration before confirming
+
+---
+
+#### 2. Confirm Booking
+
+**Endpoint Name:** Confirm Booking
+
+**HTTP Method:** `POST`
+
+**URL:** `http://localhost:5000/api/bookings/confirm`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Create a new booking (status: pending)
+
+**Request Body:**
+```json
+{
+  "worker_id": 2,
+  "full_name": "John Doe",
+  "phone": "+919999999999",
+  "service_address": "456 Park Ave, Jaipur",
+  "customer_latitude": 26.9100,
+  "customer_longitude": 75.7850,
+  "issue_description": "Water leaking from tap, needs replacement",
+  "preferred_date": "2024-12-25",
+  "preferred_time": "14:30",
+  "duration_hours": 2
+}
+```
+
+**Request (Postman):**
+```
+POST http://localhost:5000/api/bookings/confirm
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "worker_id": 2,
+  "full_name": "John Doe",
+  "phone": "+919999999999",
+  "service_address": "456 Park Ave, Jaipur",
+  "customer_latitude": 26.9100,
+  "customer_longitude": 75.7850,
+  "issue_description": "Water leaking from tap",
+  "preferred_date": "2024-12-25",
+  "preferred_time": "14:30",
+  "duration_hours": 2
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "success": true,
+  "message": "Booking confirmed successfully",
+  "data": {
+    "id": 5,
+    "customer_id": 1,
+    "worker_id": 2,
+    "full_name": "John Doe",
+    "phone": "+919999999999",
+    "service_address": "456 Park Ave, Jaipur",
+    "customer_latitude": 26.9100,
+    "customer_longitude": 75.7850,
+    "issue_description": "Water leaking from tap",
+    "preferred_date": "2024-12-25",
+    "preferred_time": "14:30",
+    "duration_hours": 2,
+    "service_rate": 50.0,
+    "service_fee": 10.0,
+    "total_amount": 110.0,
+    "status": "pending",
+    "created_at": "2024-06-18T15:45:00",
+    "updated_at": "2024-06-18T15:45:00"
+  }
+}
+```
+
+**Frontend Usage:** After customer enters all booking details
+
+**When to Call:** When customer clicks "Confirm Booking" button
+
+**Business Logic:**
+- Creates booking with status "pending"
+- Calculates total using quote logic
+- Creates notification for worker
+- Returns booking details
+
+---
+
+#### 3. Get Booking Details
+
+**Endpoint Name:** Get Booking Details
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/bookings/<booking_id>`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Get details of a specific booking
+
+**Path Parameters:**
+- `booking_id`: Booking ID (integer)
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/bookings/5
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Booking details retrieved",
+  "data": {
+    "id": 5,
+    "customer_id": 1,
+    "worker_id": 2,
+    "full_name": "John Doe",
+    "phone": "+919999999999",
+    "service_address": "456 Park Ave, Jaipur",
+    "customer_latitude": 26.9100,
+    "customer_longitude": 75.7850,
+    "issue_description": "Water leaking from tap",
+    "preferred_date": "2024-12-25",
+    "preferred_time": "14:30",
+    "duration_hours": 2,
+    "service_rate": 50.0,
+    "service_fee": 10.0,
+    "total_amount": 110.0,
+    "status": "accepted",
+    "created_at": "2024-06-18T15:45:00",
+    "updated_at": "2024-06-18T16:10:00"
+  }
+}
+```
+
+**Frontend Usage:** Booking details page for both customer and worker
+
+**When to Call:** When user clicks on a booking
+
+---
+
+#### 4. Update Booking Status
+
+**Endpoint Name:** Update Booking Status
+
+**HTTP Method:** `PATCH`
+
+**URL:** `http://localhost:5000/api/bookings/<booking_id>/status`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Update booking status (accept, decline, complete, cancel)
+
+**Path Parameters:**
+- `booking_id`: Booking ID (integer)
+
+**Valid Status Values:**
+- `accepted` - Worker accepts the booking
+- `declined` - Worker declines the booking
+- `completed` - Service is completed
+- `cancelled` - Booking is cancelled
+
+**Request Body:**
+```json
+{
+  "status": "accepted"
+}
+```
+
+**Request (Postman - Worker Accepts):**
+```
+PATCH http://localhost:5000/api/bookings/5/status
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "status": "accepted"
+}
+```
+
+**Request (Postman - Complete Job):**
+```
+PATCH http://localhost:5000/api/bookings/5/status
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "status": "completed"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Booking status updated to accepted",
+  "data": {
+    "id": 5,
+    "status": "accepted",
+    "updated_at": "2024-06-18T16:10:00"
+  }
+}
+```
+
+**Frontend Usage:**
+- Worker: Accept/Decline buttons for pending bookings
+- Worker: Complete button when job is done
+- Both: Cancel button if needed
+
+**When to Call:**
+- Worker: After viewing pending booking request
+- Worker: After service completion
+- Both: To cancel if necessary
+
+---
+
+### ✅ WORKER DASHBOARD ENDPOINTS
+
+These are worker-only endpoints for dashboard and profile management.
+
+#### 1. Get Dashboard Overview
+
+**Endpoint Name:** Get Worker Dashboard Statistics
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/worker/dashboard/overview`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Get dashboard metrics (earnings, jobs, charts)
+
+**Query Parameters:**
+- `period_days` (optional): Number of days for stats (default: 7, max: 365)
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/worker/dashboard/overview?period_days=7
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Dashboard overview retrieved",
+  "data": {
+    "today_earnings": 150.0,
+    "weekly_earnings": 850.50,
+    "total_jobs": 12,
+    "pending_requests": 2,
+    "completed_jobs": 8,
+    "avg_response_minutes": 18,
+    "chart_data": [
+      {
+        "date": "2024-06-12",
+        "earnings": 100.0
+      },
+      {
+        "date": "2024-06-13",
+        "earnings": 150.0
+      }
+    ],
+    "donut_data": {
+      "completed": 8,
+      "pending": 2,
+      "accepted": 2,
+      "declined": 0,
+      "cancelled": 0
+    }
+  }
+}
+```
+
+**Frontend Usage:** Worker Dashboard main page
+
+**When to Call:** Page load
+
+---
+
+#### 2. Get Worker's Bookings
+
+**Endpoint Name:** Get Worker's Bookings
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/worker/bookings`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Get all bookings for the worker
+
+**Query Parameters:**
+- `status` (optional): Filter by status (pending, accepted, completed, all)
+- `skip` (optional): Pagination offset (default: 0)
+- `limit` (optional): Results per page (default: 20)
+
+**Request (Postman - Pending Only):**
+```
+GET http://localhost:5000/api/worker/bookings?status=pending
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Worker bookings retrieved",
+  "data": {
+    "total_count": 2,
+    "returned_count": 2,
+    "skip": 0,
+    "limit": 20,
+    "bookings": [
+      {
+        "id": 5,
+        "customer_id": 1,
+        "worker_id": 2,
+        "full_name": "John Doe",
+        "phone": "+919999999999",
+        "service_address": "456 Park Ave",
+        "issue_description": "Water leaking",
+        "preferred_date": "2024-12-25",
+        "preferred_time": "14:30",
+        "duration_hours": 2,
+        "service_rate": 50.0,
+        "total_amount": 110.0,
+        "status": "pending",
+        "created_at": "2024-06-18T15:45:00"
+      }
+    ]
+  }
+}
+```
+
+**Frontend Usage:** Worker Dashboard - list of bookings with filters
+
+**When to Call:** Page load or filter change
+
+---
+
+#### 3. Get Worker Profile
+
+**Endpoint Name:** Get Current Worker Profile
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/worker/profile`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Get the logged-in worker's profile
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/worker/profile
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Worker profile retrieved",
+  "data": {
+    "id": 1,
+    "user_id": 2,
+    "category": "Plumber",
+    "bio": "Professional plumber",
+    "hourly_rate": 50.0,
+    "address": "123 Main St",
+    "is_available": true,
+    "rating_avg": 4.8,
+    "jobs_done_count": 45,
+    "profile_photo_url": "/uploads/profile/worker_2.jpg"
+  }
+}
+```
+
+**Frontend Usage:** Worker Edit Profile page
+
+**When to Call:** Page load or when worker needs to view profile
+
+---
+
+#### 4. Update Worker Profile
+
+**Endpoint Name:** Update Worker Profile
+
+**HTTP Method:** `PUT`
+
+**URL:** `http://localhost:5000/api/worker/profile`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Update worker profile information
+
+**Request Body:**
+```json
+{
+  "category": "Electrician",
+  "bio": "Expert electrician with 12 years experience",
+  "hourly_rate": 60.0,
+  "latitude": 26.9124,
+  "longitude": 75.7873,
+  "address": "456 Elm St, Jaipur"
+}
+```
+
+**Request (Postman):**
+```
+PUT http://localhost:5000/api/worker/profile
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "category": "Electrician",
+  "bio": "Expert electrician with 12 years experience",
+  "hourly_rate": 60.0,
+  "latitude": 26.9124,
+  "longitude": 75.7873,
+  "address": "456 Elm St, Jaipur"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Worker profile updated successfully",
+  "data": {
+    "id": 1,
+    "category": "Electrician",
+    "bio": "Expert electrician",
+    "hourly_rate": 60.0,
+    "address": "456 Elm St, Jaipur"
+  }
+}
+```
+
+**Frontend Usage:** Worker Edit Profile form
+
+**When to Call:** When worker saves profile changes
+
+---
+
+#### 5. Update Availability
+
+**Endpoint Name:** Update Worker Availability
+
+**HTTP Method:** `PATCH`
+
+**URL:** `http://localhost:5000/api/worker/availability`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Toggle worker availability (go online/offline)
+
+**Request Body:**
+```json
+{
+  "is_available": true
+}
+```
+
+**Request (Postman - Go Online):**
+```
+PATCH http://localhost:5000/api/worker/availability
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "is_available": true
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Availability updated",
+  "data": {
+    "is_available": true
+  }
+}
+```
+
+**Frontend Usage:** Worker Dashboard - Online/Offline toggle
+
+**When to Call:** When worker clicks availability toggle
+
+---
+
+#### 6. Update Worker Location
+
+**Endpoint Name:** Update Worker Location
+
+**HTTP Method:** `PATCH`
+
+**URL:** `http://localhost:5000/api/worker/location`
+
+**Authentication:** Required (Bearer JWT Token - Worker Only)
+
+**Purpose:** Update worker's GPS coordinates (real-time tracking)
+
+**Request Body:**
+```json
+{
+  "latitude": 26.9124,
+  "longitude": 75.7873
+}
+```
+
+**Request (Postman):**
+```
+PATCH http://localhost:5000/api/worker/location
+Authorization: Bearer WORKER_JWT_TOKEN
+Content-Type: application/json
+
+{
+  "latitude": 26.9124,
+  "longitude": 75.7873
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Location updated",
+  "data": {
+    "latitude": 26.9124,
+    "longitude": 75.7873
+  }
+}
+```
+
+**Frontend Usage:** Real-time location tracking
+
+**When to Call:** Every 30 seconds while worker is online
+
+---
+
+### ✅ NOTIFICATION ENDPOINTS
+
+#### 1. Get Notifications
+
+**Endpoint Name:** Get User Notifications
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/notifications`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Get all notifications for user
+
+**Query Parameters:**
+- `unread_only` (optional): Only unread (default: false)
+- `skip` (optional): Pagination offset (default: 0)
+- `limit` (optional): Results per page (default: 20)
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/notifications?unread_only=true
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Notifications retrieved",
+  "data": {
+    "total_count": 3,
+    "unread_count": 2,
+    "notifications": [
+      {
+        "id": 1,
+        "user_id": 2,
+        "booking_id": 5,
+        "message": "New booking request from John Doe",
+        "is_read": false,
+        "created_at": "2024-06-18T15:45:00"
+      }
+    ]
+  }
+}
+```
+
+**Frontend Usage:** Notification center page
+
+**When to Call:** Page load
+
+---
+
+#### 2. Get Unread Count
+
+**Endpoint Name:** Get Unread Notification Count
+
+**HTTP Method:** `GET`
+
+**URL:** `http://localhost:5000/api/notifications/unread-count`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Purpose:** Get count of unread notifications for badge
+
+**Request (Postman):**
+```
+GET http://localhost:5000/api/notifications/unread-count
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Unread count retrieved",
+  "data": {
+    "unread_count": 3
+  }
+}
+```
+
+**Frontend Usage:** Notification badge on header
+
+**When to Call:** Every 30 seconds (polling)
+
+---
+
+#### 3. Mark as Read
+
+**Endpoint Name:** Mark Notification as Read
+
+**HTTP Method:** `PATCH`
+
+**URL:** `http://localhost:5000/api/notifications/<notification_id>/read`
+
+**Authentication:** Required (Bearer JWT Token)
+
+**Request (Postman):**
+```
+PATCH http://localhost:5000/api/notifications/1/read
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Notification marked as read"
+}
+```
+
+**Frontend Usage:** Click on notification
+
+**When to Call:** When user views notification
+
+---
+
+---
+
+## Complete Booking Flow Example
+
+### Step-by-Step User Journey
+
+```
+1. Customer gets location
+   GET /api/workers?lat=26.9124&lng=75.7873
+
+2. Customer views worker details
+   GET /api/workers/2
+
+3. Customer gets quote
+   POST /api/bookings/quote
+   { "worker_id": 2, "duration_hours": 3 }
+
+4. Customer confirms booking
+   POST /api/bookings/confirm
+   { worker_id, full_name, phone, ... }
+   → Booking created with status "pending"
+   → Worker receives notification
+
+5. Worker checks notifications
+   GET /api/notifications?unread_only=true
+
+6. Worker views booking details
+   GET /api/bookings/5
+
+7. Worker accepts booking
+   PATCH /api/bookings/5/status
+   { "status": "accepted" }
+   → Customer receives notification
+
+8. Worker completes job
+   PATCH /api/bookings/5/status
+   { "status": "completed" }
+   → Payment processed
+   → Both parties can rate
+
+9. Customer rates worker
+   → Review created
+   → Worker's rating updated
+```
+
+---
+
+## Testing All Endpoints with Postman
+
+### Import Collection Variables
+
+Set these environment variables in Postman:
+
+```
+base_url = http://localhost:5000/api
+customer_token = <customer_jwt_token>
+worker_token = <worker_jwt_token>
+customer_id = 1
+worker_id = 2
+booking_id = 5
+notification_id = 1
+lat = 26.9124
+lng = 75.7873
+```
+
+### Test Sequence
+
+1. **Search Workers**
+   ```
+   GET {{base_url}}/workers?lat={{lat}}&lng={{lng}}
+   Authorization: Bearer {{customer_token}}
+   ```
+
+2. **Get Categories**
+   ```
+   GET {{base_url}}/workers/categories/list
+   Authorization: Bearer {{customer_token}}
+   ```
+
+3. **Get Quote**
+   ```
+   POST {{base_url}}/bookings/quote
+   Authorization: Bearer {{customer_token}}
+   Body: {"worker_id": {{worker_id}}, "duration_hours": 3}
+   ```
+
+4. **Confirm Booking**
+   ```
+   POST {{base_url}}/bookings/confirm
+   Authorization: Bearer {{customer_token}}
+   Body: {full booking details}
+   ```
+
+5. **Check Notifications (Worker)**
+   ```
+   GET {{base_url}}/notifications
+   Authorization: Bearer {{worker_token}}
+   ```
+
+6. **Accept Booking (Worker)**
+   ```
+   PATCH {{base_url}}/bookings/{{booking_id}}/status
+   Authorization: Bearer {{worker_token}}
+   Body: {"status": "accepted"}
+   ```
+
+7. **Complete Booking (Worker)**
+   ```
+   PATCH {{base_url}}/bookings/{{booking_id}}/status
+   Authorization: Bearer {{worker_token}}
+   Body: {"status": "completed"}
+   ```
+
+---
+
+## Required Files Modified
+
+✅ `backend/models/worker_profile.py` - New model
+✅ `backend/models/booking.py` - New model
+✅ `backend/models/notification.py` - New model
+✅ `backend/models/__init__.py` - Updated imports
+✅ `backend/services/worker_service.py` - New service with Haversine
+✅ `backend/services/booking_service.py` - New service
+✅ `backend/services/notification_service.py` - New service
+✅ `backend/controllers/worker_discovery_controller.py` - New controller
+✅ `backend/controllers/booking_controller.py` - New controller
+✅ `backend/controllers/worker_dashboard_controller.py` - New controller
+✅ `backend/controllers/notification_controller.py` - New controller
+✅ `backend/controllers/__init__.py` - Updated imports
+✅ `backend/routes/worker_discovery_routes.py` - New routes
+✅ `backend/routes/booking_routes.py` - New routes
+✅ `backend/routes/worker_dashboard_routes.py` - New routes
+✅ `backend/routes/notification_routes.py` - New routes
+✅ `backend/app.py` - Blueprint registration
+✅ `API_DOCUMENTATION.md` - Complete API docs
+✅ `DATABASE_SCHEMA.md` - Database documentation
+✅ `FRONTEND_INTEGRATION_GUIDE.md` - Frontend integration guide
+
+---
+
+## Summary
+
+All new features are now implemented and ready for testing!
+
+✅ Worker Discovery with location-based search  
+✅ Haversine distance calculation  
+✅ Booking flow with quotes and confirmations  
+✅ Worker dashboard with statistics and charts  
+✅ Notification system  
+✅ Real-time location tracking  
+✅ Complete API documentation  
+
+See **API_DOCUMENTATION.md** for comprehensive endpoint documentation with all request/response examples.
+
+---
+
+## 💬 NEED HELP?
+
+1. **Check API_DOCUMENTATION.md** - All endpoints with examples
+2. **Check DATABASE_SCHEMA.md** - Database structure
+3. **Check FRONTEND_INTEGRATION_GUIDE.md** - Frontend setup
+4. **Check TROUBLESHOOTING** section below
+
+---
+
 ## 💬 NEED HELP?
 
 1. **Check error in terminal** - Often gives helpful hints

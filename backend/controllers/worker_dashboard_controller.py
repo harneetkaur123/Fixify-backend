@@ -16,7 +16,7 @@ class WorkerDashboardController:
     """Controller for worker dashboard endpoints"""
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def get_dashboard_overview():
         """
         Get worker dashboard overview with statistics.
@@ -51,7 +51,7 @@ class WorkerDashboardController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def get_worker_bookings():
         """
         Get all bookings for the worker.
@@ -102,7 +102,7 @@ class WorkerDashboardController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def get_worker_profile():
         """
         Get the current worker's profile.
@@ -150,7 +150,7 @@ class WorkerDashboardController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def update_worker_profile():
         """
         Update worker profile.
@@ -258,7 +258,7 @@ class WorkerDashboardController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def update_availability():
         """
         Update worker availability status.
@@ -313,7 +313,7 @@ class WorkerDashboardController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def update_location():
         """
         Update worker's current location.

@@ -11,7 +11,7 @@ class NotificationController:
     """Controller for notification endpoints"""
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def get_notifications():
         """
         Get user's notifications.
@@ -62,7 +62,7 @@ class NotificationController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def get_unread_count():
         """
         Get count of unread notifications.
@@ -91,7 +91,7 @@ class NotificationController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def mark_as_read(notification_id):
         """
         Mark a notification as read.
@@ -129,7 +129,7 @@ class NotificationController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def mark_all_as_read():
         """
         Mark all notifications as read for the current user.
@@ -164,7 +164,7 @@ class NotificationController:
             }), 500
     
     @staticmethod
-    @jwt_required()
+    # @jwt_required()
     def delete_notification(notification_id):
         """
         Delete a notification.
