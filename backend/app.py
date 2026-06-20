@@ -15,6 +15,10 @@ except ImportError:
 from database.db import init_db, db
 from services.email_service import mail
 from routes.auth_routes import auth_bp
+from routes.worker_discovery_routes import worker_discovery_bp
+from routes.booking_routes import booking_bp
+from routes.worker_dashboard_routes import worker_dashboard_bp
+from routes.notification_routes import notification_bp
 
 # Flask-Migrate instance create kiya globally
 migrate = Migrate()
@@ -51,6 +55,10 @@ def create_app(environment='development'):
     
     # Register blueprints (routes)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(worker_discovery_bp)
+    app.register_blueprint(booking_bp)
+    app.register_blueprint(worker_dashboard_bp)
+    app.register_blueprint(notification_bp)
     os.makedirs(app.config['PROFILE_UPLOAD_FOLDER'], exist_ok=True)
     
     # Health check endpoint
